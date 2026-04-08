@@ -13,27 +13,27 @@ export default function EditorPage() {
       <div className="flex flex-1 overflow-hidden">
         {/* Main Editor Area */}
         <main className="flex flex-col flex-1 overflow-hidden">
-          
+
           <div className="flex flex-1 overflow-hidden">
             {/* Left side: DAW Timeline (Wide) */}
             <div className="flex-1 flex flex-col min-w-0 border-r border-[#22222a]">
               <DawTimeline />
             </div>
-            
+
             {/* Right side: Video & AI Recommendations (Fixed width) */}
             <div className="w-[450px] shrink-0 flex flex-col bg-[#121215]">
               {/* Top Right: Video Preview */}
               <div className="flex flex-col border-b border-[#22222a]" style={{ flex: '0 0 auto' }}>
                 <VideoPreview />
               </div>
-              
+
               {/* Bottom Right: AI Recommendations */}
               <div className="flex-1 flex flex-col min-h-0">
                 <AiRecommendations />
               </div>
             </div>
           </div>
-          
+
           {/* Bottom section: Transport Controls */}
           <TransportBar />
         </main>
