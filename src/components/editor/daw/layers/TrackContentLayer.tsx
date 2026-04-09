@@ -1,0 +1,53 @@
+'use client';
+
+import React from 'react';
+import { Layer, Group } from 'react-konva';
+import { Track } from '../types';
+import { AudioClip } from '../tracks/AudioClip';
+import { VideoFrameStrip } from '../tracks/VideoFrameStrip';
+
+interface TrackContentLayerProps {
+  tracks: Track[];
+  trackHeight: number;
+  pixelsPerSecond: number;
+  canvasWidth: number;
+}
+
+/**
+ * 트랙 콘텐츠 레이어 — 모든 트랙의 클립들을 관리
+ * 
+ * 각 Track의 y 오프셋을 계산하고, track.type에 따라
+ * VideoFrameStrip 또는 AudioClip을 배치합니다.
+ */
+export function TrackContentLayer({
+  tracks,
+  trackHeight,
+  pixelsPerSecond,
+  canvasWidth,
+}: TrackContentLayerProps) {
+  return (
+    <Layer>
+      {tracks.map((track, index) => (
+        <Group key={track.id} y={index * trackHeight}>
+          {track.type === 'video' ? (
+            /* 비디오 트랙: 프레임 스트립 */
+            <VideoFrameStrip
+              width={canvasWidth}
+              trackHeight={trackHeight}
+            />
+          ) : (
+            /* 오디오 트랙: 클립들 */
+            track.clips.map((clip) => (
+              <AudioClip
+                key={clip.id}
+                clip={clip}
+                trackHeight={trackHeight}
+                pixelsPerSecond={pixelsPerSecond}
+              />
+            ))
+          )}
+        </Group>
+      ))}
+    </Layer>
+  );
+}
