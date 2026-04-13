@@ -78,8 +78,10 @@ export function useTimelineWheel({
     const el = containerRef.current;
     if (!el) return;
 
-    // passive: false → preventDefault() 가능하도록
-    el.addEventListener('wheel', handleWheel, { passive: false });
-    return () => el.removeEventListener('wheel', handleWheel);
+    // capture: true → 하위 요소(overflow-y-auto 등)보다 먼저 이벤트를 잡음
+    // passive: false → preventDefault() 가능 (네이티브 스크롤 차단)
+    const options = { passive: false, capture: true } as const;
+    el.addEventListener('wheel', handleWheel, options);
+    return () => el.removeEventListener('wheel', handleWheel, options);
   }, [containerRef, handleWheel]);
 }

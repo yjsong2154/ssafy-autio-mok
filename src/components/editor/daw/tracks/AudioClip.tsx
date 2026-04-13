@@ -9,6 +9,7 @@ interface AudioClipProps {
   clip: Clip;
   trackHeight: number;
   pixelsPerSecond: number;
+  scrollX: number;
 }
 
 const CLIP_PADDING = 8;
@@ -19,10 +20,11 @@ const LABEL_HEIGHT = 16;
  *
  * clip.audioSrc가 있으면 Web Audio API로 피크를 추출하여
  * 거울형(mirrored) 웨이브폼으로 렌더링합니다.
+ * scrollX와 pixelsPerSecond에 반응하여 스크롤/줌이 적용됩니다.
  */
-export function AudioClip({ clip, trackHeight, pixelsPerSecond }: AudioClipProps) {
+export function AudioClip({ clip, trackHeight, pixelsPerSecond, scrollX }: AudioClipProps) {
   const clipWidth = clip.duration * pixelsPerSecond;
-  const clipX = clip.startTime * pixelsPerSecond;
+  const clipX = clip.startTime * pixelsPerSecond - scrollX;
   const innerHeight = trackHeight - CLIP_PADDING * 2;
 
   // 웨이브폼 추출 (audioSrc가 있을 때만)

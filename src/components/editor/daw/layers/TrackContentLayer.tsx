@@ -41,15 +41,22 @@ export function TrackContentLayer({
               scrollX={scrollX}
             />
           ) : (
-            /* 오디오 트랙: 클립들 */
-            track.clips.map((clip) => (
-              <AudioClip
-                key={clip.id}
-                clip={clip}
-                trackHeight={trackHeight}
-                pixelsPerSecond={pixelsPerSecond}
-              />
-            ))
+            /* 오디오 트랙: 클립들 (뷰포트 밖은 스킵) */
+            track.clips
+              .filter((clip) => {
+                const clipStartPx = clip.startTime * pixelsPerSecond - scrollX;
+                const clipEndPx = clipStartPx + clip.duration * pixelsPerSecond;
+                return clipEndPx > 0 && clipStartPx < canvasWidth;
+              })
+              .map((clip) => (
+                <AudioClip
+                  key={clip.id}
+                  clip={clip}
+                  trackHeight={trackHeight}
+                  pixelsPerSecond={pixelsPerSecond}
+                  scrollX={scrollX}
+                />
+              ))
           )}
         </Group>
       ))}
