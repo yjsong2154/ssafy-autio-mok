@@ -7,7 +7,9 @@ export interface Clip {
   startTime: number;   // 초 단위 (타임라인 위 시작점)
   duration: number;    // 초 단위 (클립 길이)
   color: string;       // 클립 테마 색상 (rgba or hex)
-  /** 웨이브폼 SVG path (선택) */
+  /** 오디오 파일 URL (웨이브폼 추출용) */
+  audioSrc?: string;
+  /** 레거시: 하드코딩 웨이브폼 SVG path */
   waveformPath?: string;
 }
 

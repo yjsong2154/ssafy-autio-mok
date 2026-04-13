@@ -1,9 +1,17 @@
 import { Track } from './types';
 
+// ── 샘플 오디오 경로 ──
+const AUDIO_1 = '/sample/sampleaudio1.mp3';
+const AUDIO_2 = '/sample/sampleaudio2.mp3';
+const AUDIO_3 = '/sample/sampleaudio3.mp3';
+
 // ── Mock 트랙/클립 데이터 ──
-// 기존 TimelineCanvas에 하드코딩되어 있던 더미를 구조화한 것
+// 3개 샘플 오디오를 다양한 트랙에 배치하여 실제 DAW처럼 보이게 구성
 
 export const MOCK_TRACKS: Track[] = [
+  // ═══════════════════════════════════════════════
+  //  Video Track
+  // ═══════════════════════════════════════════════
   {
     id: 'video',
     name: 'Video',
@@ -14,6 +22,10 @@ export const MOCK_TRACKS: Track[] = [
     clips: [],
     subTracks: [],
   },
+
+  // ═══════════════════════════════════════════════
+  //  DLG (Dialogue) — 대사 트랙
+  // ═══════════════════════════════════════════════
   {
     id: 'dlg',
     name: 'DLG',
@@ -23,22 +35,46 @@ export const MOCK_TRACKS: Track[] = [
     clips: [
       {
         id: 'dlg-1',
-        name: 'dlg_scene1_take1.wav',
-        startTime: 2.25,         // 150px / ~66.67 pps
-        duration: 2.7,           // 180px
+        name: 'dialogue_intro',
+        startTime: 0.5,
+        duration: 4.5,
         color: '#ffc800',
-        waveformPath: 'M0,40 L20,30 L40,60 L60,20 L80,50 L120,40 L160,50 L180,40',
+        audioSrc: AUDIO_1,
+      },
+      {
+        id: 'dlg-2',
+        name: 'dialogue_mid',
+        startTime: 6.0,
+        duration: 3.2,
+        color: '#ffc800',
+        audioSrc: AUDIO_2,
+      },
+      {
+        id: 'dlg-3',
+        name: 'dialogue_close',
+        startTime: 10.5,
+        duration: 5.0,
+        color: '#ffc800',
+        audioSrc: AUDIO_3,
+      },
+      {
+        id: 'dlg-4',
+        name: 'dialogue_outro',
+        startTime: 17.0,
+        duration: 3.5,
+        color: '#ffc800',
+        audioSrc: AUDIO_1,
       },
     ],
     subTracks: [
-      {
-        id: 'dlg-sub-1', name: 'dlg_scene1', type: 'audio', color: '#ffc800', io: 'Stereo Mix', clips: [],
-      },
-      {
-        id: 'dlg-sub-2', name: 'dlg_scene2', type: 'audio', color: '#ffc800', io: 'Stereo Mix', clips: [],
-      },
+      { id: 'dlg-sub-1', name: 'dlg_scene1', type: 'audio', color: '#ffc800', io: 'Stereo Mix', clips: [] },
+      { id: 'dlg-sub-2', name: 'dlg_scene2', type: 'audio', color: '#ffc800', io: 'Stereo Mix', clips: [] },
     ],
   },
+
+  // ═══════════════════════════════════════════════
+  //  Music — 배경음악 트랙
+  // ═══════════════════════════════════════════════
   {
     id: 'music',
     name: 'Music',
@@ -48,18 +84,37 @@ export const MOCK_TRACKS: Track[] = [
     clips: [
       {
         id: 'music-1',
-        name: 'bgm_cyber_city_loop',
-        startTime: 0.75,
-        duration: 12,
+        name: 'bgm_intro_pad',
+        startTime: 0,
+        duration: 8.0,
         color: '#00f0ff',
+        audioSrc: AUDIO_3,
+      },
+      {
+        id: 'music-2',
+        name: 'bgm_main_loop',
+        startTime: 8.5,
+        duration: 14.0,
+        color: '#00a8cc',
+        audioSrc: AUDIO_2,
+      },
+      {
+        id: 'music-3',
+        name: 'bgm_bridge',
+        startTime: 23.5,
+        duration: 6.0,
+        color: '#00f0ff',
+        audioSrc: AUDIO_1,
       },
     ],
     subTracks: [
-      {
-        id: 'music-sub-1', name: 'bgm_main_loop', type: 'audio', color: '#00f0ff', io: 'Stereo Mix', clips: [],
-      },
+      { id: 'music-sub-1', name: 'bgm_main_loop', type: 'audio', color: '#00f0ff', io: 'Stereo Mix', clips: [] },
     ],
   },
+
+  // ═══════════════════════════════════════════════
+  //  AMB (Ambience) — 환경음 트랙
+  // ═══════════════════════════════════════════════
   {
     id: 'amb',
     name: 'AMB',
@@ -69,52 +124,102 @@ export const MOCK_TRACKS: Track[] = [
     clips: [
       {
         id: 'amb-1',
-        name: 'neon_rain_ambience',
-        startTime: 5.25,
-        duration: 6,
+        name: 'city_rain_loop',
+        startTime: 0,
+        duration: 15.0,
         color: '#b500ff',
-        waveformPath: 'M0,40 Q100,50 200,30 T400,40',
+        audioSrc: AUDIO_2,
+      },
+      {
+        id: 'amb-2',
+        name: 'wind_howl',
+        startTime: 16.0,
+        duration: 10.0,
+        color: '#9400d3',
+        audioSrc: AUDIO_3,
       },
     ],
     subTracks: [
-      {
-        id: 'amb-sub-1', name: 'neon_city_rain', type: 'audio', color: '#b500ff', io: 'Stereo Mix', clips: [],
-      },
-      {
-        id: 'amb-sub-2', name: 'distant_traffic', type: 'audio', color: '#b500ff', io: 'Stereo Mix', clips: [],
-      },
+      { id: 'amb-sub-1', name: 'neon_city_rain', type: 'audio', color: '#b500ff', io: 'Stereo Mix', clips: [] },
+      { id: 'amb-sub-2', name: 'distant_traffic', type: 'audio', color: '#b500ff', io: 'Stereo Mix', clips: [] },
     ],
   },
+
+  // ═══════════════════════════════════════════════
+  //  Foley — 효과음/풋스텝 트랙
+  // ═══════════════════════════════════════════════
   {
     id: 'foley',
     name: 'Foley',
     type: 'audio',
-    color: '#b500ff',
+    color: '#d455ff',
     io: 'Input 1-2',
     clips: [
       {
         id: 'foley-1',
-        name: 'step_01',
-        startTime: 1.8,
-        duration: 0.9,
-        color: '#b500ff',
-        waveformPath: 'M0,40 L16,24 L32,56 L40,32 L48,64 L60,40',
+        name: 'footstep_01',
+        startTime: 1.2,
+        duration: 1.5,
+        color: '#d455ff',
+        audioSrc: AUDIO_1,
       },
       {
         id: 'foley-2',
-        name: 'step_02',
+        name: 'footstep_02',
         startTime: 3.0,
-        duration: 0.9,
-        color: '#b500ff',
-        waveformPath: 'M0,40 L8,48 L24,16 L40,64 L60,40',
+        duration: 1.5,
+        color: '#d455ff',
+        audioSrc: AUDIO_1,
+      },
+      {
+        id: 'foley-3',
+        name: 'door_creak',
+        startTime: 5.5,
+        duration: 2.0,
+        color: '#c44dff',
+        audioSrc: AUDIO_2,
+      },
+      {
+        id: 'foley-4',
+        name: 'glass_break',
+        startTime: 8.0,
+        duration: 1.8,
+        color: '#d455ff',
+        audioSrc: AUDIO_3,
+      },
+      {
+        id: 'foley-5',
+        name: 'footstep_03',
+        startTime: 10.5,
+        duration: 1.5,
+        color: '#d455ff',
+        audioSrc: AUDIO_1,
+      },
+      {
+        id: 'foley-6',
+        name: 'cloth_rustle',
+        startTime: 13.0,
+        duration: 2.2,
+        color: '#c44dff',
+        audioSrc: AUDIO_2,
+      },
+      {
+        id: 'foley-7',
+        name: 'impact_thud',
+        startTime: 16.5,
+        duration: 1.0,
+        color: '#d455ff',
+        audioSrc: AUDIO_3,
       },
     ],
     subTracks: [
-      {
-        id: 'foley-sub-1', name: 'footsteps', type: 'audio', color: '#b500ff', io: 'Input 1-2', clips: [],
-      },
+      { id: 'foley-sub-1', name: 'footsteps', type: 'audio', color: '#d455ff', io: 'Input 1-2', clips: [] },
     ],
   },
+
+  // ═══════════════════════════════════════════════
+  //  SFX — 특수효과음 트랙
+  // ═══════════════════════════════════════════════
   {
     id: 'sfx',
     name: 'SFX',
@@ -124,22 +229,62 @@ export const MOCK_TRACKS: Track[] = [
     clips: [
       {
         id: 'sfx-1',
-        name: 'laser_shot.wav',
-        startTime: 9,
-        duration: 3.75,
+        name: 'whoosh_01',
+        startTime: 2.0,
+        duration: 1.2,
         color: '#39ff14',
-        waveformPath: 'M0,40 L30,40 L45,8 L60,72 L75,32 L90,48 L120,36 L180,44 L250,40 Z',
+        audioSrc: AUDIO_3,
+      },
+      {
+        id: 'sfx-2',
+        name: 'laser_shot',
+        startTime: 4.5,
+        duration: 2.5,
+        color: '#2ecc40',
+        audioSrc: AUDIO_1,
+      },
+      {
+        id: 'sfx-3',
+        name: 'explosion_rumble',
+        startTime: 7.8,
+        duration: 4.0,
+        color: '#39ff14',
+        audioSrc: AUDIO_2,
+      },
+      {
+        id: 'sfx-4',
+        name: 'glitch_stutter',
+        startTime: 13.0,
+        duration: 1.5,
+        color: '#2ecc40',
+        audioSrc: AUDIO_3,
+      },
+      {
+        id: 'sfx-5',
+        name: 'power_surge',
+        startTime: 15.5,
+        duration: 3.0,
+        color: '#39ff14',
+        audioSrc: AUDIO_1,
+      },
+      {
+        id: 'sfx-6',
+        name: 'ui_confirm',
+        startTime: 19.5,
+        duration: 0.8,
+        color: '#2ecc40',
+        audioSrc: AUDIO_2,
       },
     ],
     subTracks: [
-      {
-        id: 'sfx-sub-1', name: 'laser_shot', type: 'audio', color: '#39ff14', io: 'Aux 5-6', clips: [],
-      },
-      {
-        id: 'sfx-sub-2', name: 'explosion', type: 'audio', color: '#39ff14', io: 'Aux 5-6', clips: [],
-      },
+      { id: 'sfx-sub-1', name: 'laser_shot', type: 'audio', color: '#39ff14', io: 'Aux 5-6', clips: [] },
+      { id: 'sfx-sub-2', name: 'explosion', type: 'audio', color: '#39ff14', io: 'Aux 5-6', clips: [] },
     ],
   },
+
+  // ═══════════════════════════════════════════════
+  //  Cinematic — 시네마틱 사운드 트랙
+  // ═══════════════════════════════════════════════
   {
     id: 'cinematic',
     name: 'Cinematic',
@@ -149,16 +294,47 @@ export const MOCK_TRACKS: Track[] = [
     clips: [
       {
         id: 'cine-1',
-        name: 'synth_sweep_01.wav',
-        startTime: 12.75,
-        duration: 6,
+        name: 'rise_tension',
+        startTime: 0,
+        duration: 6.0,
+        color: '#00bcd4',
+        audioSrc: AUDIO_1,
+      },
+      {
+        id: 'cine-2',
+        name: 'impact_boom',
+        startTime: 6.5,
+        duration: 2.5,
         color: '#00f0ff',
+        audioSrc: AUDIO_3,
+      },
+      {
+        id: 'cine-3',
+        name: 'drone_sustain',
+        startTime: 10.0,
+        duration: 8.0,
+        color: '#00bcd4',
+        audioSrc: AUDIO_2,
+      },
+      {
+        id: 'cine-4',
+        name: 'sweep_transition',
+        startTime: 19.5,
+        duration: 4.5,
+        color: '#00f0ff',
+        audioSrc: AUDIO_1,
+      },
+      {
+        id: 'cine-5',
+        name: 'tail_reverb',
+        startTime: 25.0,
+        duration: 5.0,
+        color: '#00bcd4',
+        audioSrc: AUDIO_3,
       },
     ],
     subTracks: [
-      {
-        id: 'cine-sub-1', name: 'impact_boom', type: 'audio', color: '#00f0ff', io: 'Aux 7-8', clips: [],
-      },
+      { id: 'cine-sub-1', name: 'impact_boom', type: 'audio', color: '#00f0ff', io: 'Aux 7-8', clips: [] },
     ],
   },
 ];
