@@ -52,6 +52,7 @@ export function TrackContentLayer({
                 <AudioClip
                   key={clip.id}
                   clip={clip}
+                  trackId={track.id}
                   trackHeight={trackHeight}
                   pixelsPerSecond={pixelsPerSecond}
                   scrollX={scrollX}

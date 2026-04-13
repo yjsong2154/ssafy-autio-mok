@@ -10,7 +10,6 @@ interface PlayheadLayerProps {
   showHandle?: boolean;   // 삼각형 핸들 표시 여부 (룰러에서는 true)
   canvasWidth?: number;   // 드래그 범위 제한용
   onDrag?: (newX: number) => void;   // 드래그 중 콜백
-  onClick?: (clickX: number) => void; // 빈 영역 클릭 콜백
 }
 
 // 드래그 히트 영역 너비 (실제 선 2px보다 넓게 잡아서 잡기 쉽게)
@@ -20,7 +19,8 @@ const DRAG_HIT_WIDTH = 16;
  * 플레이헤드 레이어 — 현재 재생 위치를 표시
  * 
  * - 삼각형 핸들 또는 수직선을 드래그하여 위치 변경 가능
- * - 빈 영역 클릭 시 해당 위치로 즉시 이동
+ * - listening={false}로 설정하여 클립 이벤트를 차단하지 않음
+ * - 배경 클릭은 Stage.onClick에서 처리 (TimelineCanvas 참고)
  * - 별도 Konva Layer로 분리하여 다른 레이어 리렌더 방지
  */
 export function PlayheadLayer({
@@ -29,21 +29,7 @@ export function PlayheadLayer({
   showHandle = false,
   canvasWidth = 9999,
   onDrag,
-  onClick,
 }: PlayheadLayerProps) {
-
-  // ── 빈 영역 클릭 → 해당 위치로 플레이헤드 이동 ──
-  const handleBackgroundClick = useCallback((e: KonvaEventObject<MouseEvent>) => {
-    if (!onClick) return;
-    // 클릭 대상이 플레이헤드 자체인 경우 무시 (드래그로 처리)
-    const target = e.target;
-    const stage = target.getStage();
-    if (!stage) return;
-    const pos = stage.getPointerPosition();
-    if (pos) {
-      onClick(pos.x);
-    }
-  }, [onClick]);
 
   // ── 드래그 핸들러 (x축만 이동, 0~canvasWidth 범위 제한) ──
   const handleDragMove = useCallback((e: KonvaEventObject<DragEvent>) => {
@@ -60,19 +46,7 @@ export function PlayheadLayer({
   }, [canvasWidth, onDrag]);
 
   return (
-    <Layer>
-      {/* 투명 배경 — 클릭 이벤트 수신용 */}
-      {onClick && (
-        <Rect
-          x={0}
-          y={0}
-          width={canvasWidth}
-          height={height}
-          fill="transparent"
-          onClick={handleBackgroundClick}
-        />
-      )}
-
+    <Layer listening={true}>
       {/* 플레이헤드 그룹 (드래그 가능) */}
       <Group
         x={x}
@@ -97,6 +71,7 @@ export function PlayheadLayer({
           strokeWidth={2}
           shadowColor="#ff0055"
           shadowBlur={8}
+          listening={false}
         />
 
         {/* 투명 히트 영역 — 가느다란 선을 쉽게 잡을 수 있도록 */}

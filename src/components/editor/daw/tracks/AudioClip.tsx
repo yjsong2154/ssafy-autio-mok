@@ -1,12 +1,15 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { Group, Rect, Text, Line } from 'react-konva';
+import { KonvaEventObject } from 'konva/lib/Node';
 import { Clip } from '../types';
 import { useAudioWaveform } from '@/hooks/useAudioWaveform';
+import { useTimelineStore } from '@/stores/useTimelineStore';
 
 interface AudioClipProps {
   clip: Clip;
+  trackId: string;
   trackHeight: number;
   pixelsPerSecond: number;
   scrollX: number;
@@ -14,20 +17,33 @@ interface AudioClipProps {
 
 const CLIP_PADDING = 8;
 const LABEL_HEIGHT = 16;
+const HANDLE_WIDTH = 6;        // 리사이즈 핸들 너비
+const HANDLE_HIT_WIDTH = 12;   // 핸들 히트 영역 (잡기 쉽게)
 
 /**
- * 개별 오디오 클립 — 배경 + 이름 + 실제 웨이브폼
+ * 개별 오디오 클립 — 드래그 이동 + 리사이즈 핸들 + 웨이브폼
  *
- * clip.audioSrc가 있으면 Web Audio API로 피크를 추출하여
- * 거울형(mirrored) 웨이브폼으로 렌더링합니다.
- * scrollX와 pixelsPerSecond에 반응하여 스크롤/줌이 적용됩니다.
+ * - 클립 본체를 드래그하면 좌우 이동 (startTime 변경)
+ * - 호버 시 양쪽 끝에 리사이즈 핸들 표시
+ * - 핸들 드래그 시 트림 (잘라내기, 속도 변경 아님)
  */
-export function AudioClip({ clip, trackHeight, pixelsPerSecond, scrollX }: AudioClipProps) {
+export function AudioClip({ clip, trackId, trackHeight, pixelsPerSecond, scrollX }: AudioClipProps) {
   const clipWidth = clip.duration * pixelsPerSecond;
   const clipX = clip.startTime * pixelsPerSecond - scrollX;
   const innerHeight = trackHeight - CLIP_PADDING * 2;
 
-  // 웨이브폼 추출 (audioSrc가 있을 때만)
+  const [isHovered, setIsHovered] = useState(false);
+
+  // Store 액션
+  const moveClip = useTimelineStore((s) => s.moveClip);
+  const trimClipLeft = useTimelineStore((s) => s.trimClipLeft);
+  const trimClipRight = useTimelineStore((s) => s.trimClipRight);
+
+  // 드래그 시작 시점의 값을 기억
+  const dragStartRef = useRef({ startTime: 0, x: 0 });
+  const trimStartRef = useRef({ sourceOffset: 0, duration: 0, startTime: 0, x: 0 });
+
+  // 웨이브폼 추출
   const { waveform } = useAudioWaveform({
     src: clip.audioSrc || '',
     samplesCount: Math.max(50, Math.round(clipWidth / 2)),
@@ -35,24 +51,131 @@ export function AudioClip({ clip, trackHeight, pixelsPerSecond, scrollX }: Audio
 
   const bgFill = hexToRgba(clip.color, 0.15);
 
+  // ═══════════════════════════════════════════════
+  //  클립 본체 드래그 (좌우 이동)
+  // ═══════════════════════════════════════════════
+
+  const handleDragStart = useCallback((e: KonvaEventObject<DragEvent>) => {
+    dragStartRef.current = {
+      startTime: clip.startTime,
+      x: e.target.x(),
+    };
+  }, [clip.startTime]);
+
+  const handleDragMove = useCallback((e: KonvaEventObject<DragEvent>) => {
+    // y축 고정
+    e.target.y(CLIP_PADDING);
+
+    const dx = e.target.x() - dragStartRef.current.x;
+    const deltaSec = dx / pixelsPerSecond;
+    const newStartTime = Math.max(0, dragStartRef.current.startTime + deltaSec);
+    moveClip(trackId, clip.id, newStartTime);
+  }, [pixelsPerSecond, trackId, clip.id, moveClip]);
+
+  const handleDragEnd = useCallback((e: KonvaEventObject<DragEvent>) => {
+    // 최종 위치를 반영한 후 Konva 노드 위치를 리셋 (React state가 관리)
+    const dx = e.target.x() - dragStartRef.current.x;
+    const deltaSec = dx / pixelsPerSecond;
+    const newStartTime = Math.max(0, dragStartRef.current.startTime + deltaSec);
+    moveClip(trackId, clip.id, newStartTime);
+  }, [pixelsPerSecond, trackId, clip.id, moveClip]);
+
+  // ═══════════════════════════════════════════════
+  //  왼쪽 핸들 드래그 (트림 시작)
+  // ═══════════════════════════════════════════════
+
+  const handleLeftTrimStart = useCallback((e: KonvaEventObject<DragEvent>) => {
+    e.cancelBubble = true; // 부모 그룹 드래그 방지
+    trimStartRef.current = {
+      sourceOffset: clip.sourceOffset,
+      duration: clip.duration,
+      startTime: clip.startTime,
+      x: e.target.x(),
+    };
+  }, [clip.sourceOffset, clip.duration, clip.startTime]);
+
+  const handleLeftTrimMove = useCallback((e: KonvaEventObject<DragEvent>) => {
+    e.cancelBubble = true;
+    e.target.y(0); // y축 고정
+
+    const dx = e.target.x() - trimStartRef.current.x;
+    const deltaSec = dx / pixelsPerSecond;
+    trimClipLeft(trackId, clip.id, deltaSec);
+  }, [pixelsPerSecond, trackId, clip.id, trimClipLeft]);
+
+  const handleLeftTrimEnd = useCallback((e: KonvaEventObject<DragEvent>) => {
+    e.cancelBubble = true;
+    // 핸들 위치 리셋 (React가 새 clipX로 다시 그림)
+    e.target.x(0);
+  }, []);
+
+  // ═══════════════════════════════════════════════
+  //  오른쪽 핸들 드래그 (트림 끝)
+  // ═══════════════════════════════════════════════
+
+  const handleRightTrimStart = useCallback((e: KonvaEventObject<DragEvent>) => {
+    e.cancelBubble = true;
+    trimStartRef.current = {
+      sourceOffset: clip.sourceOffset,
+      duration: clip.duration,
+      startTime: clip.startTime,
+      x: e.target.x(),
+    };
+  }, [clip.sourceOffset, clip.duration, clip.startTime]);
+
+  const handleRightTrimMove = useCallback((e: KonvaEventObject<DragEvent>) => {
+    e.cancelBubble = true;
+    e.target.y(0);
+
+    const dx = e.target.x() - trimStartRef.current.x;
+    const deltaSec = dx / pixelsPerSecond;
+    const newDuration = trimStartRef.current.duration + deltaSec;
+    trimClipRight(trackId, clip.id, newDuration);
+  }, [pixelsPerSecond, trackId, clip.id, trimClipRight]);
+
+  const handleRightTrimEnd = useCallback((e: KonvaEventObject<DragEvent>) => {
+    e.cancelBubble = true;
+    // 핸들 위치 리셋
+    e.target.x(clipWidth - HANDLE_WIDTH);
+  }, [clipWidth]);
+
+  // ═══════════════════════════════════════════════
+  //  커서 스타일 관리
+  // ═══════════════════════════════════════════════
+
+  const setCursor = useCallback((cursor: string) => {
+    const stage = document.querySelector('canvas');
+    if (stage) stage.style.cursor = cursor;
+  }, []);
+
   return (
-    <Group x={clipX} y={CLIP_PADDING}>
+    <Group
+      x={clipX}
+      y={CLIP_PADDING}
+      draggable
+      onDragStart={handleDragStart}
+      onDragMove={handleDragMove}
+      onDragEnd={handleDragEnd}
+      onMouseEnter={() => { setIsHovered(true); setCursor('grab'); }}
+      onMouseLeave={() => { setIsHovered(false); setCursor('default'); }}
+    >
       {/* 클립 배경 */}
       <Rect
+        name="clipBody"
         width={clipWidth}
         height={innerHeight}
         fill={bgFill}
-        stroke={clip.color}
-        strokeWidth={1}
+        stroke={isHovered ? lightenColor(clip.color, 0.3) : clip.color}
+        strokeWidth={isHovered ? 1.5 : 1}
         cornerRadius={2}
         shadowColor={clip.color}
-        shadowBlur={5}
-        shadowOpacity={0.2}
+        shadowBlur={isHovered ? 8 : 5}
+        shadowOpacity={isHovered ? 0.4 : 0.2}
       />
 
       {/* 클립 이름 */}
       <Text
-        x={4}
+        x={HANDLE_WIDTH + 2}
         y={4}
         text={clip.name}
         fontSize={9}
@@ -60,6 +183,7 @@ export function AudioClip({ clip, trackHeight, pixelsPerSecond, scrollX }: Audio
         fill={clip.color}
         shadowColor={clip.color}
         shadowBlur={2}
+        listening={false}
       />
 
       {/* 웨이브폼 렌더링 */}
@@ -70,23 +194,96 @@ export function AudioClip({ clip, trackHeight, pixelsPerSecond, scrollX }: Audio
           height={innerHeight - LABEL_HEIGHT}
           offsetY={LABEL_HEIGHT}
           color={clip.color}
-        />
-      ) : clip.waveformPath ? (
-        /* 레거시 fallback: SVG path */
-        <Line
-          points={parseSvgPathToPoints(clip.waveformPath, clipWidth, innerHeight - LABEL_HEIGHT)}
-          stroke={clip.color}
-          strokeWidth={1.5}
-          opacity={0.6}
-          y={LABEL_HEIGHT}
+          sourceOffset={clip.sourceOffset}
+          sourceDuration={clip.sourceDuration}
+          clipDuration={clip.duration}
         />
       ) : null}
+
+      {/* ═══════════════════════════════════════
+          리사이즈 핸들 (호버 시 표시)
+          ═══════════════════════════════════════ */}
+      {isHovered && (
+        <>
+          {/* 왼쪽 핸들 */}
+          <Group
+            x={0}
+            y={0}
+            draggable
+            dragBoundFunc={(pos) => ({ x: pos.x, y: pos.y })}
+            onDragStart={handleLeftTrimStart}
+            onDragMove={handleLeftTrimMove}
+            onDragEnd={handleLeftTrimEnd}
+            onMouseEnter={() => setCursor('col-resize')}
+            onMouseLeave={() => setCursor('grab')}
+          >
+            {/* 히트 영역 (투명, 넓게) */}
+            <Rect
+              x={-HANDLE_HIT_WIDTH / 2 + HANDLE_WIDTH / 2}
+              width={HANDLE_HIT_WIDTH}
+              height={innerHeight}
+              fill="transparent"
+            />
+            {/* 시각적 핸들 */}
+            <Rect
+              width={HANDLE_WIDTH}
+              height={innerHeight}
+              fill={clip.color}
+              opacity={0.6}
+              cornerRadius={[2, 0, 0, 2]}
+            />
+            {/* 핸들 그립 라인 */}
+            <Line
+              points={[HANDLE_WIDTH / 2, innerHeight * 0.3, HANDLE_WIDTH / 2, innerHeight * 0.7]}
+              stroke="white"
+              strokeWidth={1}
+              opacity={0.8}
+            />
+          </Group>
+
+          {/* 오른쪽 핸들 */}
+          <Group
+            x={clipWidth - HANDLE_WIDTH}
+            y={0}
+            draggable
+            dragBoundFunc={(pos) => ({ x: pos.x, y: pos.y })}
+            onDragStart={handleRightTrimStart}
+            onDragMove={handleRightTrimMove}
+            onDragEnd={handleRightTrimEnd}
+            onMouseEnter={() => setCursor('col-resize')}
+            onMouseLeave={() => setCursor('grab')}
+          >
+            {/* 히트 영역 */}
+            <Rect
+              x={-HANDLE_HIT_WIDTH / 2 + HANDLE_WIDTH / 2}
+              width={HANDLE_HIT_WIDTH}
+              height={innerHeight}
+              fill="transparent"
+            />
+            {/* 시각적 핸들 */}
+            <Rect
+              width={HANDLE_WIDTH}
+              height={innerHeight}
+              fill={clip.color}
+              opacity={0.6}
+              cornerRadius={[0, 2, 2, 0]}
+            />
+            {/* 핸들 그립 라인 */}
+            <Line
+              points={[HANDLE_WIDTH / 2, innerHeight * 0.3, HANDLE_WIDTH / 2, innerHeight * 0.7]}
+              stroke="white"
+              strokeWidth={1}
+              opacity={0.8}
+            />
+          </Group>
+        </>
+      )}
     </Group>
   );
 }
 
 // ═══════════════════════════════════════════════════════════
-//  웨이브폼 디스플레이 (거울형)
+//  웨이브폼 디스플레이 (트림 구간만 표시)
 // ═══════════════════════════════════════════════════════════
 
 interface WaveformDisplayProps {
@@ -95,38 +292,43 @@ interface WaveformDisplayProps {
   height: number;
   offsetY: number;
   color: string;
+  sourceOffset: number;
+  sourceDuration: number;
+  clipDuration: number;
 }
 
-function WaveformDisplay({ peaks, width, height, offsetY, color }: WaveformDisplayProps) {
-  if (peaks.length === 0) return null;
+function WaveformDisplay({
+  peaks, width, height, offsetY, color,
+  sourceOffset, sourceDuration, clipDuration,
+}: WaveformDisplayProps) {
+  if (peaks.length === 0 || sourceDuration <= 0) return null;
+
+  // 전체 웨이브폼 중 트림된 구간만 추출
+  const startRatio = sourceOffset / sourceDuration;
+  const endRatio = (sourceOffset + clipDuration) / sourceDuration;
+  const startIdx = Math.floor(startRatio * peaks.length);
+  const endIdx = Math.ceil(endRatio * peaks.length);
+  const visiblePeaks = peaks.slice(startIdx, endIdx);
+
+  if (visiblePeaks.length === 0) return null;
 
   const centerY = height / 2;
-  const maxAmp = (height / 2) * 0.9; // 상하 약간 여백
+  const maxAmp = (height / 2) * 0.9;
 
-  // 채워진 웨이브폼 (위+아래 경로를 하나의 폴리곤으로)
   const fillPoints: number[] = [];
-  const stepWidth = width / peaks.length;
+  const stepWidth = width / visiblePeaks.length;
 
-  // 위쪽 경로 (좌→우)
-  for (let i = 0; i < peaks.length; i++) {
-    const x = i * stepWidth;
-    const y = centerY - peaks[i] * maxAmp;
-    fillPoints.push(x, y);
+  // 위쪽 (좌→우)
+  for (let i = 0; i < visiblePeaks.length; i++) {
+    fillPoints.push(i * stepWidth, centerY - visiblePeaks[i] * maxAmp);
   }
-
-  // 아래쪽 경로 (우→좌, 거울)
-  for (let i = peaks.length - 1; i >= 0; i--) {
-    const x = i * stepWidth;
-    const y = centerY + peaks[i] * maxAmp;
-    fillPoints.push(x, y);
+  // 아래쪽 (우→좌, 거울)
+  for (let i = visiblePeaks.length - 1; i >= 0; i--) {
+    fillPoints.push(i * stepWidth, centerY + visiblePeaks[i] * maxAmp);
   }
-
-  // 중심선 포인트
-  const centerLinePoints = [0, centerY, width, centerY];
 
   return (
-    <Group y={offsetY}>
-      {/* 채워진 웨이브폼 */}
+    <Group y={offsetY} listening={false}>
       <Line
         points={fillPoints}
         fill={hexToRgba(color, 0.3)}
@@ -135,9 +337,8 @@ function WaveformDisplay({ peaks, width, height, offsetY, color }: WaveformDispl
         opacity={0.8}
         closed={true}
       />
-      {/* 중심선 */}
       <Line
-        points={centerLinePoints}
+        points={[0, centerY, width, centerY]}
         stroke={color}
         strokeWidth={0.5}
         opacity={0.2}
@@ -159,17 +360,11 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
-/** 레거시: 간단한 SVG path → Konva Line points 변환 (M/L 만 지원) */
-function parseSvgPathToPoints(path: string, width: number, height: number): number[] {
-  const points: number[] = [];
-  const commands = path.match(/[ML]\s*[\d.]+\s*,\s*[\d.]+/gi);
-  if (!commands) return [0, height / 2, width, height / 2];
-
-  for (const cmd of commands) {
-    const nums = cmd.match(/[\d.]+/g);
-    if (nums && nums.length >= 2) {
-      points.push(parseFloat(nums[0]), parseFloat(nums[1]) * (height / 80));
-    }
-  }
-  return points;
+function lightenColor(hex: string, amount: number): string {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  if (!result) return hex;
+  const r = Math.min(255, parseInt(result[1], 16) + Math.round(255 * amount));
+  const g = Math.min(255, parseInt(result[2], 16) + Math.round(255 * amount));
+  const b = Math.min(255, parseInt(result[3], 16) + Math.round(255 * amount));
+  return `rgb(${r},${g},${b})`;
 }

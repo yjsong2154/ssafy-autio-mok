@@ -46,9 +46,14 @@ export function TimelineCanvas() {
     setPlayheadTime(time);
   }, [scrollX, pixelsPerSecond, setPlayheadTime]);
 
-  // ── 클릭으로 플레이헤드 이동 ──
-  const handleClick = useCallback((clickX: number) => {
-    updatePlayheadFromX(clickX);
+  // ── Stage 클릭으로 플레이헤드 이동 (빈 영역 = 그리드/룰러 클릭 시만) ──
+  const handleStageClick = useCallback((e: import('konva/lib/Node').KonvaEventObject<MouseEvent>) => {
+    // 클립 등 다른 요소를 클릭한 경우는 무시 (Stage 자체 또는 Grid 배경만 처리)
+    const targetName = e.target?.name?.() || '';
+    if (targetName === 'clipBody') return;
+    const stage = e.target.getStage();
+    const pos = stage?.getPointerPosition();
+    if (pos) updatePlayheadFromX(pos.x);
   }, [updatePlayheadFromX]);
 
   // ── 드래그로 플레이헤드 이동 ──
@@ -68,7 +73,7 @@ export function TimelineCanvas() {
         {/* Ruler canvas */}
         <div className="flex-1 relative overflow-hidden bg-[#15151a] cursor-pointer" ref={rulerContainerRef}>
           {rulerWidth > 0 && (
-            <Stage width={rulerWidth} height={RULER_HEIGHT} className="absolute inset-0">
+            <Stage width={rulerWidth} height={RULER_HEIGHT} className="absolute inset-0" onClick={handleStageClick}>
               <RulerLayer
                 width={rulerWidth}
                 pixelsPerSecond={pixelsPerSecond}
@@ -80,7 +85,6 @@ export function TimelineCanvas() {
                 showHandle={true}
                 canvasWidth={rulerWidth}
                 onDrag={handleDrag}
-                onClick={handleClick}
               />
             </Stage>
           )}
@@ -97,7 +101,7 @@ export function TimelineCanvas() {
           {/* Grid canvas */}
           <div className="flex-1 bg-[#0a0a0c] overflow-hidden relative cursor-pointer" ref={gridContainerRef}>
             {gridWidth > 0 && gridHeight > 0 && (
-              <Stage width={gridWidth} height={gridHeight} className="absolute inset-0">
+              <Stage width={gridWidth} height={gridHeight} className="absolute inset-0" onClick={handleStageClick}>
                 {/* Layer 1: 정적 배경 그리드 */}
                 <GridLayer
                   width={gridWidth}
@@ -123,7 +127,6 @@ export function TimelineCanvas() {
                   height={gridHeight}
                   canvasWidth={gridWidth}
                   onDrag={handleDrag}
-                  onClick={handleClick}
                 />
               </Stage>
             )}
