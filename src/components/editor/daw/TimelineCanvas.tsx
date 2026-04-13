@@ -4,6 +4,7 @@ import React, { useRef, useCallback } from 'react';
 import { Stage } from 'react-konva';
 import { useSize } from '@/hooks/useSize';
 import { useTimelineStore } from '@/stores/useTimelineStore';
+import { useTimelineWheel } from '@/hooks/useTimelineWheel';
 import { TrackHeaderList } from './TrackHeaderList';
 
 // ── Layer 컴포넌트 ──
@@ -15,6 +16,7 @@ import { TrackContentLayer } from './layers/TrackContentLayer';
 const RULER_HEIGHT = 20;
 
 export function TimelineCanvas() {
+  const timelineWrapperRef = useRef<HTMLDivElement>(null);
   const rulerContainerRef = useRef<HTMLDivElement>(null);
   const gridContainerRef = useRef<HTMLDivElement>(null);
   const { width: rulerWidth } = useSize(rulerContainerRef);
@@ -27,6 +29,13 @@ export function TimelineCanvas() {
   const scrollX = useTimelineStore((s) => s.scrollX);
   const playheadTime = useTimelineStore((s) => s.playheadTime);
   const setPlayheadTime = useTimelineStore((s) => s.setPlayheadTime);
+
+  // ── 휠 스크롤 / 줌 ──
+  const canvasWidth = rulerWidth || gridWidth;
+  useTimelineWheel({
+    containerRef: timelineWrapperRef,
+    canvasWidth,
+  });
 
   // ── 파생 값 ──
   const playheadX = playheadTime * pixelsPerSecond - scrollX;
@@ -48,7 +57,7 @@ export function TimelineCanvas() {
   }, [updatePlayheadFromX]);
 
   return (
-    <>
+    <div ref={timelineWrapperRef} className="flex flex-col flex-1 overflow-hidden">
       {/* ════════════════════════════════════════════════════════════
           Ruler Row (Fixed at top, never scrolls vertically)
           ════════════════════════════════════════════════════════════ */}
@@ -121,6 +130,6 @@ export function TimelineCanvas() {
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
