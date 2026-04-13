@@ -101,33 +101,34 @@ export function AudioClip({ clip, trackId, trackHeight, pixelsPerSecond, scrollX
 
   const handleLeftTrimStart = useCallback((e: KonvaEventObject<DragEvent>) => {
     e.cancelBubble = true; // 부모 그룹 드래그 방지
+    const stage = e.target.getStage();
+    const pointer = stage?.getPointerPosition();
     trimStartRef.current = {
       sourceOffset: clip.sourceOffset,
       duration: clip.duration,
       startTime: clip.startTime,
-      x: e.target.x(),
+      x: pointer ? pointer.x : e.target.absolutePosition().x, // 절대 좌표(pointer) 사용
     };
   }, [clip.sourceOffset, clip.duration, clip.startTime]);
 
   const handleLeftTrimMove = useCallback((e: KonvaEventObject<DragEvent>) => {
     e.cancelBubble = true;
     e.target.y(0); // y축 고정
+    e.target.x(0); // 부모 노드(클립)가 마우스 방향으로 이동하므로 내부 원점(0) 강제 유지 (떨림 현상 완전 해결)
 
-    const dx = e.target.x() - trimStartRef.current.x;
+    const stage = e.target.getStage();
+    const pointer = stage?.getPointerPosition();
+    if (!pointer) return;
+
+    const dx = pointer.x - trimStartRef.current.x;
     let deltaSec = dx / pixelsPerSecond;
 
     // 핸들이 최대치를 넘어서 끌려가지 않도록 이동 한계 계산
     const maxDelta = trimStartRef.current.duration - 0.1; // 최대 오른쪽 이동 (남은 길이)
     const minDelta = -trimStartRef.current.sourceOffset; // 최대 왼쪽 이동
 
-    if (deltaSec > maxDelta) {
-      deltaSec = maxDelta;
-      e.target.x(trimStartRef.current.x + maxDelta * pixelsPerSecond);
-    }
-    if (deltaSec < minDelta) {
-      deltaSec = minDelta;
-      e.target.x(trimStartRef.current.x + minDelta * pixelsPerSecond);
-    }
+    if (deltaSec > maxDelta) deltaSec = maxDelta;
+    if (deltaSec < minDelta) deltaSec = minDelta;
 
     setLocalPreview({
       startTime: trimStartRef.current.startTime + deltaSec,
@@ -138,8 +139,13 @@ export function AudioClip({ clip, trackId, trackHeight, pixelsPerSecond, scrollX
 
   const handleLeftTrimEnd = useCallback((e: KonvaEventObject<DragEvent>) => {
     e.cancelBubble = true;
+    e.target.x(0);
     
-    const dx = e.target.x() - trimStartRef.current.x;
+    const stage = e.target.getStage();
+    const pointer = stage?.getPointerPosition();
+    const pointX = pointer ? pointer.x : trimStartRef.current.x;
+    
+    const dx = pointX - trimStartRef.current.x;
     let deltaSec = dx / pixelsPerSecond;
     const maxDelta = trimStartRef.current.duration - 0.1;
     const minDelta = -trimStartRef.current.sourceOffset;
@@ -148,7 +154,6 @@ export function AudioClip({ clip, trackId, trackHeight, pixelsPerSecond, scrollX
 
     setLocalPreview(null);
     trimClipLeft(trackId, clip.id, deltaSec);
-    e.target.x(0);
   }, [pixelsPerSecond, trackId, clip.id, trimClipLeft]);
 
   // ═══════════════════════════════════════════════
