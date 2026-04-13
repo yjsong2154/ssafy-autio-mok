@@ -23,6 +23,8 @@ export interface Track {
   io: string;          // I/O 라벨
   clips: Clip[];
   subTracks?: Track[];
+  /** 비디오 트랙 전용: 프레임 추출할 비디오 소스 URL */
+  videoSrc?: string;
 }
 
 /** 타임라인 전역 상태 */

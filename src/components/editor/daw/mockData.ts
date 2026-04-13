@@ -9,8 +9,9 @@ export const MOCK_TRACKS: Track[] = [
     name: 'Video',
     type: 'video',
     color: '#3a3a45',
-    io: '비디오 분석 후 추가 예정',
-    clips: [],                   // 프레임 스트립은 별도 처리
+    io: 'samplevideo.mp4',
+    videoSrc: '/sample/samplevideo.mp4',
+    clips: [],
     subTracks: [],
   },
   {

@@ -105,6 +105,7 @@ export function TimelineCanvas() {
                   trackHeight={trackHeight}
                   pixelsPerSecond={pixelsPerSecond}
                   canvasWidth={gridWidth}
+                  scrollX={scrollX}
                 />
 
                 {/* Layer 3: 플레이헤드 (독립 갱신) */}

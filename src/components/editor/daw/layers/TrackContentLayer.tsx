@@ -11,6 +11,7 @@ interface TrackContentLayerProps {
   trackHeight: number;
   pixelsPerSecond: number;
   canvasWidth: number;
+  scrollX: number;
 }
 
 /**
@@ -24,6 +25,7 @@ export function TrackContentLayer({
   trackHeight,
   pixelsPerSecond,
   canvasWidth,
+  scrollX,
 }: TrackContentLayerProps) {
   return (
     <Layer>
@@ -34,6 +36,9 @@ export function TrackContentLayer({
             <VideoFrameStrip
               width={canvasWidth}
               trackHeight={trackHeight}
+              videoSrc={track.videoSrc}
+              pixelsPerSecond={pixelsPerSecond}
+              scrollX={scrollX}
             />
           ) : (
             /* 오디오 트랙: 클립들 */
@@ -51,3 +56,4 @@ export function TrackContentLayer({
     </Layer>
   );
 }
+
