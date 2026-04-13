@@ -28,11 +28,19 @@ const HANDLE_HIT_WIDTH = 12;   // 핸들 히트 영역 (잡기 쉽게)
  * - 핸들 드래그 시 트림 (잘라내기, 속도 변경 아님)
  */
 export function AudioClip({ clip, trackId, trackHeight, pixelsPerSecond, scrollX }: AudioClipProps) {
-  const clipWidth = clip.duration * pixelsPerSecond;
-  const clipX = clip.startTime * pixelsPerSecond - scrollX;
-  const innerHeight = trackHeight - CLIP_PADDING * 2;
-
   const [isHovered, setIsHovered] = useState(false);
+
+  // 로컬 프리뷰 상태 (관성 제거 및 부드러운 드래그용)
+  const [localPreview, setLocalPreview] = useState<{
+    startTime: number;
+    duration: number;
+    sourceOffset: number;
+  } | null>(null);
+
+  const activeClip = localPreview ? { ...clip, ...localPreview } : clip;
+  const clipWidth = activeClip.duration * pixelsPerSecond;
+  const clipX = activeClip.startTime * pixelsPerSecond - scrollX;
+  const innerHeight = trackHeight - CLIP_PADDING * 2;
 
   // Store 액션
   const moveClip = useTimelineStore((s) => s.moveClip);
@@ -43,13 +51,13 @@ export function AudioClip({ clip, trackId, trackHeight, pixelsPerSecond, scrollX
   const dragStartRef = useRef({ startTime: 0, x: 0 });
   const trimStartRef = useRef({ sourceOffset: 0, duration: 0, startTime: 0, x: 0 });
 
-  // 웨이브폼 추출
+  // 웨이브폼 추출 (원본 길이 기반으로 샘플링 고정하여 덜덜 떨림 현상 해결)
   const { waveform } = useAudioWaveform({
-    src: clip.audioSrc || '',
-    samplesCount: Math.max(50, Math.round(clipWidth / 2)),
+    src: activeClip.audioSrc || '',
+    samplesCount: Math.max(50, Math.round((activeClip.sourceDuration * pixelsPerSecond) / 2)),
   });
 
-  const bgFill = hexToRgba(clip.color, 0.15);
+  const bgFill = hexToRgba(activeClip.color, 0.15);
 
   // ═══════════════════════════════════════════════
   //  클립 본체 드래그 (좌우 이동)
@@ -69,14 +77,21 @@ export function AudioClip({ clip, trackId, trackHeight, pixelsPerSecond, scrollX
     const dx = e.target.x() - dragStartRef.current.x;
     const deltaSec = dx / pixelsPerSecond;
     const newStartTime = Math.max(0, dragStartRef.current.startTime + deltaSec);
-    moveClip(trackId, clip.id, newStartTime);
-  }, [pixelsPerSecond, trackId, clip.id, moveClip]);
+    
+    // 글로벌 스토어 대신 로컬 프리뷰 상태만 업데이트하여 관성(Lag) 제거
+    setLocalPreview({
+      startTime: newStartTime,
+      duration: clip.duration,
+      sourceOffset: clip.sourceOffset,
+    });
+  }, [pixelsPerSecond, clip.duration, clip.sourceOffset]);
 
   const handleDragEnd = useCallback((e: KonvaEventObject<DragEvent>) => {
-    // 최종 위치를 반영한 후 Konva 노드 위치를 리셋 (React state가 관리)
     const dx = e.target.x() - dragStartRef.current.x;
     const deltaSec = dx / pixelsPerSecond;
     const newStartTime = Math.max(0, dragStartRef.current.startTime + deltaSec);
+    
+    setLocalPreview(null);
     moveClip(trackId, clip.id, newStartTime);
   }, [pixelsPerSecond, trackId, clip.id, moveClip]);
 
@@ -99,15 +114,42 @@ export function AudioClip({ clip, trackId, trackHeight, pixelsPerSecond, scrollX
     e.target.y(0); // y축 고정
 
     const dx = e.target.x() - trimStartRef.current.x;
-    const deltaSec = dx / pixelsPerSecond;
-    trimClipLeft(trackId, clip.id, deltaSec);
-  }, [pixelsPerSecond, trackId, clip.id, trimClipLeft]);
+    let deltaSec = dx / pixelsPerSecond;
+
+    // 핸들이 최대치를 넘어서 끌려가지 않도록 이동 한계 계산
+    const maxDelta = trimStartRef.current.duration - 0.1; // 최대 오른쪽 이동 (남은 길이)
+    const minDelta = -trimStartRef.current.sourceOffset; // 최대 왼쪽 이동
+
+    if (deltaSec > maxDelta) {
+      deltaSec = maxDelta;
+      e.target.x(trimStartRef.current.x + maxDelta * pixelsPerSecond);
+    }
+    if (deltaSec < minDelta) {
+      deltaSec = minDelta;
+      e.target.x(trimStartRef.current.x + minDelta * pixelsPerSecond);
+    }
+
+    setLocalPreview({
+      startTime: trimStartRef.current.startTime + deltaSec,
+      duration: trimStartRef.current.duration - deltaSec,
+      sourceOffset: trimStartRef.current.sourceOffset + deltaSec,
+    });
+  }, [pixelsPerSecond]);
 
   const handleLeftTrimEnd = useCallback((e: KonvaEventObject<DragEvent>) => {
     e.cancelBubble = true;
-    // 핸들 위치 리셋 (React가 새 clipX로 다시 그림)
+    
+    const dx = e.target.x() - trimStartRef.current.x;
+    let deltaSec = dx / pixelsPerSecond;
+    const maxDelta = trimStartRef.current.duration - 0.1;
+    const minDelta = -trimStartRef.current.sourceOffset;
+
+    deltaSec = Math.max(minDelta, Math.min(maxDelta, deltaSec));
+
+    setLocalPreview(null);
+    trimClipLeft(trackId, clip.id, deltaSec);
     e.target.x(0);
-  }, []);
+  }, [pixelsPerSecond, trackId, clip.id, trimClipLeft]);
 
   // ═══════════════════════════════════════════════
   //  오른쪽 핸들 드래그 (트림 끝)
@@ -128,16 +170,46 @@ export function AudioClip({ clip, trackId, trackHeight, pixelsPerSecond, scrollX
     e.target.y(0);
 
     const dx = e.target.x() - trimStartRef.current.x;
-    const deltaSec = dx / pixelsPerSecond;
+    let deltaSec = dx / pixelsPerSecond;
+
+    // 핸들이 최대치를 넘어서 끌려가지 않도록 이동 한계 계산
+    const maxDelta = clip.sourceDuration - trimStartRef.current.sourceOffset - trimStartRef.current.duration;
+    const minDelta = -trimStartRef.current.duration + 0.1;
+
+    if (deltaSec > maxDelta) {
+      deltaSec = maxDelta;
+      e.target.x(trimStartRef.current.x + maxDelta * pixelsPerSecond);
+    }
+    if (deltaSec < minDelta) {
+      deltaSec = minDelta;
+      e.target.x(trimStartRef.current.x + minDelta * pixelsPerSecond);
+    }
+
     const newDuration = trimStartRef.current.duration + deltaSec;
-    trimClipRight(trackId, clip.id, newDuration);
-  }, [pixelsPerSecond, trackId, clip.id, trimClipRight]);
+    
+    setLocalPreview({
+      startTime: clip.startTime,
+      duration: newDuration,
+      sourceOffset: clip.sourceOffset,
+    });
+  }, [pixelsPerSecond, clip.sourceDuration, clip.startTime, clip.sourceOffset]);
 
   const handleRightTrimEnd = useCallback((e: KonvaEventObject<DragEvent>) => {
     e.cancelBubble = true;
-    // 핸들 위치 리셋
-    e.target.x(clipWidth - HANDLE_WIDTH);
-  }, [clipWidth]);
+    
+    const dx = e.target.x() - trimStartRef.current.x;
+    let deltaSec = dx / pixelsPerSecond;
+    const maxDelta = clip.sourceDuration - trimStartRef.current.sourceOffset - trimStartRef.current.duration;
+    const minDelta = -trimStartRef.current.duration + 0.1;
+
+    deltaSec = Math.max(minDelta, Math.min(maxDelta, deltaSec));
+    const newDuration = trimStartRef.current.duration + deltaSec;
+
+    setLocalPreview(null);
+    trimClipRight(trackId, clip.id, newDuration);
+    
+    e.target.x(newDuration * pixelsPerSecond - HANDLE_WIDTH);
+  }, [pixelsPerSecond, clip.sourceDuration, trackId, clip.id, trimClipRight]);
 
   // ═══════════════════════════════════════════════
   //  커서 스타일 관리
@@ -165,10 +237,10 @@ export function AudioClip({ clip, trackId, trackHeight, pixelsPerSecond, scrollX
         width={clipWidth}
         height={innerHeight}
         fill={bgFill}
-        stroke={isHovered ? lightenColor(clip.color, 0.3) : clip.color}
+        stroke={isHovered ? lightenColor(activeClip.color, 0.3) : activeClip.color}
         strokeWidth={isHovered ? 1.5 : 1}
         cornerRadius={2}
-        shadowColor={clip.color}
+        shadowColor={activeClip.color}
         shadowBlur={isHovered ? 8 : 5}
         shadowOpacity={isHovered ? 0.4 : 0.2}
       />
@@ -177,11 +249,14 @@ export function AudioClip({ clip, trackId, trackHeight, pixelsPerSecond, scrollX
       <Text
         x={HANDLE_WIDTH + 2}
         y={4}
-        text={clip.name}
+        width={Math.max(0, clipWidth - (HANDLE_WIDTH + 2) * 2)}
+        wrap="none"
+        ellipsis={true}
+        text={activeClip.name}
         fontSize={9}
         fontStyle="bold"
-        fill={clip.color}
-        shadowColor={clip.color}
+        fill={activeClip.color}
+        shadowColor={activeClip.color}
         shadowBlur={2}
         listening={false}
       />
@@ -193,10 +268,10 @@ export function AudioClip({ clip, trackId, trackHeight, pixelsPerSecond, scrollX
           width={clipWidth}
           height={innerHeight - LABEL_HEIGHT}
           offsetY={LABEL_HEIGHT}
-          color={clip.color}
-          sourceOffset={clip.sourceOffset}
-          sourceDuration={clip.sourceDuration}
-          clipDuration={clip.duration}
+          color={activeClip.color}
+          sourceOffset={activeClip.sourceOffset}
+          sourceDuration={activeClip.sourceDuration}
+          clipDuration={activeClip.duration}
         />
       ) : null}
 
@@ -228,8 +303,8 @@ export function AudioClip({ clip, trackId, trackHeight, pixelsPerSecond, scrollX
             <Rect
               width={HANDLE_WIDTH}
               height={innerHeight}
-              fill={clip.color}
-              opacity={0.6}
+              fill={activeClip.color}
+              opacity={0.3}
               cornerRadius={[2, 0, 0, 2]}
             />
             {/* 핸들 그립 라인 */}
@@ -264,8 +339,8 @@ export function AudioClip({ clip, trackId, trackHeight, pixelsPerSecond, scrollX
             <Rect
               width={HANDLE_WIDTH}
               height={innerHeight}
-              fill={clip.color}
-              opacity={0.6}
+              fill={activeClip.color}
+              opacity={0.3}
               cornerRadius={[0, 2, 2, 0]}
             />
             {/* 핸들 그립 라인 */}
@@ -316,7 +391,8 @@ function WaveformDisplay({
   const maxAmp = (height / 2) * 0.9;
 
   const fillPoints: number[] = [];
-  const stepWidth = width / visiblePeaks.length;
+  // 배열 끝이 width에 정확히 닿도록 처리하여 빈 공간 생기는 현상 방지
+  const stepWidth = width / Math.max(1, visiblePeaks.length - 1);
 
   // 위쪽 (좌→우)
   for (let i = 0; i < visiblePeaks.length; i++) {
