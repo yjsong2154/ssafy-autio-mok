@@ -31,10 +31,10 @@ export function RulerLayer({ width, pixelsPerSecond, scrollX }: RulerLayerProps)
         const timeString = formatTime(timeSec);
 
         return (
-          <Group key={tickIndex} x={x} y={15}>
+          <Group key={tickIndex} x={x} y={10}>
             {/* 주요 틱 마크 */}
             <Line
-              points={[0, 0, 0, 5]}
+              points={[0, 0, 0, 4]}
               stroke="#b500ff"
               strokeWidth={1}
               opacity={0.8}
@@ -51,12 +51,7 @@ export function RulerLayer({ width, pixelsPerSecond, scrollX }: RulerLayerProps)
           </Group>
         );
       })}
-      {/* 하단 구분선 */}
-      <Line
-        points={[0, 20, width, 20]}
-        stroke="#22222a"
-        strokeWidth={1}
-      />
+
     </Layer>
   );
 }
