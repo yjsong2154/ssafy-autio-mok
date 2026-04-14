@@ -6,6 +6,7 @@ import { KonvaEventObject } from 'konva/lib/Node';
 import { Clip } from '../types';
 import { useAudioWaveform } from '@/hooks/useAudioWaveform';
 import { useTimelineStore } from '@/stores/useTimelineStore';
+import { WaveformDisplay } from './WaveformDisplay';
 
 interface AudioClipProps {
   clip: Clip;
@@ -358,72 +359,6 @@ export function AudioClip({ clip, trackId, trackHeight, pixelsPerSecond, scrollX
           </Group>
         </>
       )}
-    </Group>
-  );
-}
-
-// ═══════════════════════════════════════════════════════════
-//  웨이브폼 디스플레이 (트림 구간만 표시)
-// ═══════════════════════════════════════════════════════════
-
-interface WaveformDisplayProps {
-  peaks: number[];
-  width: number;
-  height: number;
-  offsetY: number;
-  color: string;
-  sourceOffset: number;
-  sourceDuration: number;
-  clipDuration: number;
-}
-
-function WaveformDisplay({
-  peaks, width, height, offsetY, color,
-  sourceOffset, sourceDuration, clipDuration,
-}: WaveformDisplayProps) {
-  if (peaks.length === 0 || sourceDuration <= 0) return null;
-
-  // 전체 웨이브폼 중 트림된 구간만 추출
-  const startRatio = sourceOffset / sourceDuration;
-  const endRatio = (sourceOffset + clipDuration) / sourceDuration;
-  const startIdx = Math.floor(startRatio * peaks.length);
-  const endIdx = Math.ceil(endRatio * peaks.length);
-  const visiblePeaks = peaks.slice(startIdx, endIdx);
-
-  if (visiblePeaks.length === 0) return null;
-
-  const centerY = height / 2;
-  const maxAmp = (height / 2) * 0.9;
-
-  const fillPoints: number[] = [];
-  // 배열 끝이 width에 정확히 닿도록 처리하여 빈 공간 생기는 현상 방지
-  const stepWidth = width / Math.max(1, visiblePeaks.length - 1);
-
-  // 위쪽 (좌→우)
-  for (let i = 0; i < visiblePeaks.length; i++) {
-    fillPoints.push(i * stepWidth, centerY - visiblePeaks[i] * maxAmp);
-  }
-  // 아래쪽 (우→좌, 거울)
-  for (let i = visiblePeaks.length - 1; i >= 0; i--) {
-    fillPoints.push(i * stepWidth, centerY + visiblePeaks[i] * maxAmp);
-  }
-
-  return (
-    <Group y={offsetY} listening={false}>
-      <Line
-        points={fillPoints}
-        fill={hexToRgba(color, 0.3)}
-        stroke={color}
-        strokeWidth={0.5}
-        opacity={0.8}
-        closed={true}
-      />
-      <Line
-        points={[0, centerY, width, centerY]}
-        stroke={color}
-        strokeWidth={0.5}
-        opacity={0.2}
-      />
     </Group>
   );
 }
