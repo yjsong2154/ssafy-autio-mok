@@ -5,6 +5,7 @@ import { Layer, Group } from 'react-konva';
 import { Track } from '../types';
 import { AudioClip } from '../tracks/AudioClip';
 import { VideoFrameStrip } from '../tracks/VideoFrameStrip';
+import { TrackOverview } from '../tracks/TrackOverview';
 
 interface TrackContentLayerProps {
   tracks: Track[];
@@ -40,8 +41,17 @@ export function TrackContentLayer({
               pixelsPerSecond={pixelsPerSecond}
               scrollX={scrollX}
             />
+          ) : track.subTracks ? (
+            /* 메인 오디오 트랙: 서브트랙들의 클립 개요(Overview) 렌더링 */
+            <TrackOverview
+              track={track}
+              trackHeight={trackHeight}
+              pixelsPerSecond={pixelsPerSecond}
+              scrollX={scrollX}
+              canvasWidth={canvasWidth}
+            />
           ) : (
-            /* 오디오 트랙: 클립들 (뷰포트 밖은 스킵) */
+            /* 서브 오디오 트랙 (실제 오디오 클립들) */
             track.clips
               .filter((clip) => {
                 const clipStartPx = clip.startTime * pixelsPerSecond - scrollX;

@@ -66,4 +66,8 @@ export interface TimelineState {
   trimClipLeft: (trackId: string, clipId: string, deltaSec: number) => void;
   /** 클립의 오른쪽 끝을 트림 (duration 변경) */
   trimClipRight: (trackId: string, clipId: string, newDuration: number) => void;
+
+  // ── 뷰 상태 (UI) ──
+  expandedTrackIds: Record<string, boolean>;
+  toggleTrackExpansion: (trackId: string) => void;
 }

@@ -27,71 +27,118 @@ export const useTimelineStore = create<TimelineState>((set) => ({
   // ── 액션: 클립 이동 ──
   moveClip: (trackId, clipId, newStartTime) =>
     set((state) => ({
-      tracks: state.tracks.map((track) =>
-        track.id !== trackId
-          ? track
-          : {
-              ...track,
-              clips: track.clips.map((clip) =>
-                clip.id !== clipId
-                  ? clip
-                  : { ...clip, startTime: Math.max(0, newStartTime) },
-              ),
-            },
-      ),
+      tracks: state.tracks.map((track) => {
+        if (track.id === trackId) {
+          return {
+            ...track,
+            clips: track.clips.map((clip) =>
+              clip.id !== clipId ? clip : { ...clip, startTime: Math.max(0, newStartTime) },
+            ),
+          };
+        }
+        // 메인 트랙이 아니고 서브 트랙이 있을 경우 서브 트랙에서도 탐색
+        if (track.subTracks) {
+          return {
+            ...track,
+            subTracks: track.subTracks.map((subTrack) =>
+              subTrack.id !== trackId
+                ? subTrack
+                : {
+                    ...subTrack,
+                    clips: subTrack.clips.map((clip) =>
+                      clip.id !== clipId ? clip : { ...clip, startTime: Math.max(0, newStartTime) },
+                    ),
+                  }
+            ),
+          };
+        }
+        return track;
+      }),
     })),
 
   // ── 액션: 왼쪽 트림 ──
-  // deltaSec > 0 → 왼쪽을 깎음 (sourceOffset 증가, duration 감소, startTime 우측 이동)
-  // deltaSec < 0 → 왼쪽을 복원 (sourceOffset 감소, duration 증가, startTime 좌측 이동)
   trimClipLeft: (trackId, clipId, deltaSec) =>
     set((state) => ({
-      tracks: state.tracks.map((track) =>
-        track.id !== trackId
-          ? track
-          : {
-              ...track,
-              clips: track.clips.map((clip) => {
-                if (clip.id !== clipId) return clip;
+      tracks: state.tracks.map((track) => {
+        const processClips = (clips: typeof track.clips) =>
+          clips.map((clip) => {
+            if (clip.id !== clipId) return clip;
+            const newOffset = Math.max(0, clip.sourceOffset + deltaSec);
+            const actualDelta = newOffset - clip.sourceOffset;
+            const newDuration = clip.duration - actualDelta;
+            if (newDuration < 0.1) return clip;
+            if (newOffset >= clip.sourceDuration) return clip;
+            return {
+              ...clip,
+              sourceOffset: newOffset,
+              duration: newDuration,
+              startTime: clip.startTime + actualDelta,
+            };
+          });
 
-                const newOffset = Math.max(0, clip.sourceOffset + deltaSec);
-                const actualDelta = newOffset - clip.sourceOffset;
-                const newDuration = clip.duration - actualDelta;
-
-                // 최소 0.1초는 유지
-                if (newDuration < 0.1) return clip;
-                // sourceDuration 범위 초과 방지
-                if (newOffset >= clip.sourceDuration) return clip;
-
-                return {
-                  ...clip,
-                  sourceOffset: newOffset,
-                  duration: newDuration,
-                  startTime: clip.startTime + actualDelta,
-                };
-              }),
-            },
-      ),
+        if (track.id === trackId) {
+          return { ...track, clips: processClips(track.clips) };
+        }
+        if (track.subTracks) {
+          return {
+            ...track,
+            subTracks: track.subTracks.map((sub) =>
+              sub.id === trackId ? { ...sub, clips: processClips(sub.clips) } : sub
+            ),
+          };
+        }
+        return track;
+      }),
     })),
 
   // ── 액션: 오른쪽 트림 ──
   trimClipRight: (trackId, clipId, newDuration) =>
     set((state) => ({
-      tracks: state.tracks.map((track) =>
-        track.id !== trackId
-          ? track
-          : {
-              ...track,
-              clips: track.clips.map((clip) => {
-                if (clip.id !== clipId) return clip;
+      tracks: state.tracks.map((track) => {
+        const processClips = (clips: typeof track.clips) =>
+          clips.map((clip) => {
+            if (clip.id !== clipId) return clip;
+            const maxDuration = clip.sourceDuration - clip.sourceOffset;
+            const clamped = Math.max(0.1, Math.min(newDuration, maxDuration));
+            return { ...clip, duration: clamped };
+          });
 
-                // 최소 0.1초, 최대 sourceDuration - sourceOffset
-                const maxDuration = clip.sourceDuration - clip.sourceOffset;
-                const clamped = Math.max(0.1, Math.min(newDuration, maxDuration));
+        if (track.id === trackId) {
+          return { ...track, clips: processClips(track.clips) };
+        }
+        if (track.subTracks) {
+          return {
+            ...track,
+            subTracks: track.subTracks.map((sub) =>
+              sub.id === trackId ? { ...sub, clips: processClips(sub.clips) } : sub
+            ),
+          };
+        }
+        return track;
+      }),
+    })),
 
-                return { ...clip, duration: clamped };
-              }),
-            },
-      ),
+  // ── 뷰 상태 (UI) ──
+  expandedTrackIds: {},
+  toggleTrackExpansion: (trackId) =>
+    set((state) => ({
+      expandedTrackIds: {
+        ...state.expandedTrackIds,
+        [trackId]: !state.expandedTrackIds[trackId],
+      },
     })),
 }));
+
+// ── 유틸: 화면에 보이는 트랙 목록(평탄화) ──
+export const getVisibleTracks = (state: TimelineState) => {
+  const visible = [];
+  for (const track of state.tracks) {
+    visible.push(track);
+    if (state.expandedTrackIds[track.id] && track.subTracks && track.subTracks.length > 0) {
+      for (const subTrack of track.subTracks) {
+        visible.push(subTrack);
+      }
+    }
+  }
+  return visible;
+};

@@ -3,7 +3,8 @@
 import React, { useRef, useCallback } from 'react';
 import { Stage } from 'react-konva';
 import { useSize } from '@/hooks/useSize';
-import { useTimelineStore } from '@/stores/useTimelineStore';
+import { useTimelineStore, getVisibleTracks } from '@/stores/useTimelineStore';
+import { useShallow } from 'zustand/react/shallow';
 import { useTimelineWheel } from '@/hooks/useTimelineWheel';
 import { TrackHeaderList } from './TrackHeaderList';
 
@@ -24,6 +25,7 @@ export function TimelineCanvas() {
 
   // ── Zustand Store ──
   const tracks = useTimelineStore((s) => s.tracks);
+  const visibleTracks = useTimelineStore(useShallow(getVisibleTracks));
   const trackHeight = useTimelineStore((s) => s.trackHeight);
   const pixelsPerSecond = useTimelineStore((s) => s.pixelsPerSecond);
   const scrollX = useTimelineStore((s) => s.scrollX);
@@ -107,14 +109,14 @@ export function TimelineCanvas() {
                   width={gridWidth}
                   height={gridHeight}
                   trackHeight={trackHeight}
-                  trackCount={tracks.length}
+                  trackCount={visibleTracks.length}
                   pixelsPerSecond={pixelsPerSecond}
                   scrollX={scrollX}
                 />
 
                 {/* Layer 2: 트랙 콘텐츠 (클립, 웨이브폼) */}
                 <TrackContentLayer
-                  tracks={tracks}
+                  tracks={visibleTracks}
                   trackHeight={trackHeight}
                   pixelsPerSecond={pixelsPerSecond}
                   canvasWidth={gridWidth}
