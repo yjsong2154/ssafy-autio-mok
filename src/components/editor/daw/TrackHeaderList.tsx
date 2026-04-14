@@ -52,7 +52,7 @@ export function TrackHeaderList() {
   ];
 
   return (
-    <div className="w-[280px] bg-[#121215] border-r border-[#22222a] flex flex-col shrink-0 z-10 shadow-[2px_0_10px_rgba(0,0,0,0.6)]">
+    <div data-track-header className="w-[280px] bg-[#121215] border-r border-[#22222a] flex flex-col shrink-0 z-10 shadow-[2px_0_10px_rgba(0,0,0,0.6)]">
       {tracks.map((track) => (
         <React.Fragment key={track.id}>
           <TrackHeader

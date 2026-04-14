@@ -66,7 +66,7 @@ export function TimelineCanvas() {
       {/* ════════════════════════════════════════════════════════════
           Ruler Row (Fixed at top, never scrolls vertically)
           ════════════════════════════════════════════════════════════ */}
-      <div className="flex h-5 border-b border-[#22222a] bg-[#15151a] shrink-0 text-xs text-gray-500 font-mono select-none">
+      <div className="flex h-5 bg-[#15151a] shrink-0 text-xs text-gray-500 font-mono select-none">
         {/* Header spacer – matches TrackHeaderList width */}
         <div className="w-[280px] bg-[#121215] border-r border-[#22222a] flex flex-col justify-center px-4 shrink-0 shadow-[2px_0_5px_rgba(0,0,0,0.5)] z-20" />
 

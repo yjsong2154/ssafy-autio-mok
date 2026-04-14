@@ -34,6 +34,10 @@ export function useTimelineWheel({
 
   const handleWheel = useCallback(
     (e: WheelEvent) => {
+      // 트랙 헤더 영역에서는 기본 세로 스크롤 허용 (가로채지 않음)
+      const target = e.target as HTMLElement;
+      if (target.closest('[data-track-header]')) return;
+
       e.preventDefault();
 
       const action = resolveWheelAction(e, keymap.wheel);

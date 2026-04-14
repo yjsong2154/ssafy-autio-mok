@@ -64,9 +64,9 @@ export function PlayheadLayer({
           />
         )}
 
-        {/* 수직선 */}
+        {/* 수직선 — 항상 y=0부터 시작하여 삼각형과 끊김 없이 연결 */}
         <Line
-          points={[0, showHandle ? 12 : 0, 0, height]}
+          points={[0, 0, 0, height]}
           stroke="#ff0055"
           strokeWidth={2}
           shadowColor="#ff0055"
